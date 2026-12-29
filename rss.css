@@ -267,3 +267,41 @@ th { color: #a1a1aa; font-weight: 600; white-space: nowrap; }
     border-radius: 8px;
     border: 1px solid #27272a;
 }
+
+.login-wrap {
+    min-height: calc(100vh - 40px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+body.embed .login-wrap { min-height: auto; padding: 16px 0; }
+.login-card {
+    width: 100%;
+    max-width: 340px;
+    background: #18181b;
+    border: 1px solid #27272a;
+    border-radius: 10px;
+    padding: 22px;
+}
+.login-card h1 { margin: 0 0 14px 0; font-size: 1.2rem; }
+.login-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.login-field label { font-size: 0.82rem; color: #a1a1aa; }
+.login-field input {
+    padding: 8px 10px;
+    background: #09090b;
+    color: #e4e4e7;
+    border: 1px solid #3f3f46;
+    border-radius: 6px;
+    font-size: 0.9rem;
+}
+.login-card .btn { width: 100%; padding: 8px 12px; font-weight: 600; background: #f4f4f5; color: #09090b; border-color: #f4f4f5; }
+.login-card .btn:hover { background: #e4e4e7; }
+.login-error {
+    background: #450a0a;
+    border: 1px solid #991b1b;
+    color: #fecaca;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    margin-bottom: 12px;
+}

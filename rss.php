@@ -11,9 +11,121 @@ $favoritesFile = __DIR__ . '/rss_favorites.json';
 $settingsFile  = __DIR__ . '/rss_settings.json';
 $cacheFile     = __DIR__ . '/rss_cache.json';
 
+// --- LOGIN CONFIGURATIE ---
+$authUser         = 'fokke';
+$authPassSalt     = 'b2988fe987e8e87e1bf2ea8d76ab7a4c';
+$authPassHash     = '53ba258a7af564edaf756ecdbaab15a0a8789e115920b346a526bb62a20c82ac';
+// Tip: om wachtwoord te wijzigen kun je $authPassHash ook vervangen door output van password_hash('nieuw', PASSWORD_DEFAULT)
+$authCookieName   = 'rss_auth';
+$authCookieSecret = 'b3f467f0f80a5a32a72782ae4e749277874e3a4ea00b4e4f5d5be9d71e0b841b';
+$authLifetimeDays = 30;
+
 $debug      = isset($_GET['debug']);
 $isEmbed    = isset($_GET['embed']);
 $embedLimit = isset($_GET['limit']) ? max(1, (int)$_GET['limit']) : null;
+
+$authIsHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+$authBasePath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: 'rss.php';
+
+$authVerifyCookie = function () use ($authCookieName, $authUser, $authCookieSecret): bool {
+    $raw = (string)($_COOKIE[$authCookieName] ?? '');
+    if ($raw === '') return false;
+    $parts = explode('|', $raw, 3);
+    if (count($parts) !== 3) return false;
+    [$user, $exp, $sig] = $parts;
+    if (!ctype_digit($exp) || (int)$exp <= time()) return false;
+    if (!hash_equals($authUser, $user)) return false;
+    $expected = hash_hmac('sha256', $user . '|' . $exp, $authCookieSecret);
+    return hash_equals($expected, $sig);
+};
+
+$authSetCookie = function (int $expires) use ($authCookieName, $authUser, $authCookieSecret, $authIsHttps): void {
+    $value = $expires > time()
+        ? $authUser . '|' . $expires . '|' . hash_hmac('sha256', $authUser . '|' . $expires, $authCookieSecret)
+        : '';
+    setcookie($authCookieName, $value, [
+        'expires'  => $expires,
+        'path'     => '/',
+        'secure'   => $authIsHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+};
+
+$authVerifyPassword = function (string $password) use ($authPassSalt, $authPassHash): bool {
+    if (strpos($authPassHash, '$') === 0) {
+        return password_verify($password, $authPassHash);
+    }
+    return hash_equals($authPassHash, hash('sha256', $authPassSalt . $password));
+};
+
+if (isset($_GET['logout'])) {
+    $authSetCookie(time() - 3600);
+    $logoutQuery = [];
+    if ($isEmbed) $logoutQuery['embed'] = '1';
+    if ($embedLimit !== null) $logoutQuery['limit'] = (string)$embedLimit;
+    $target = $authBasePath . (!empty($logoutQuery) ? '?' . http_build_query($logoutQuery) : '');
+    header('Location: ' . $target);
+    exit;
+}
+
+if (!$authVerifyCookie()) {
+    $loginError = '';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login') {
+        $inputUser = trim((string)($_POST['username'] ?? ''));
+        $inputPass = (string)($_POST['password'] ?? '');
+        if (hash_equals($authUser, $inputUser) && $authVerifyPassword($inputPass)) {
+            $authSetCookie(time() + ($authLifetimeDays * 86400));
+            $redirectQuery = [];
+            foreach (['embed', 'limit', 'manage', 'favorites', 'category', 'feed'] as $k) {
+                if (isset($_GET[$k]) && $_GET[$k] !== '') {
+                    $redirectQuery[$k] = (string)$_GET[$k];
+                }
+            }
+            $target = $authBasePath . (!empty($redirectQuery) ? '?' . http_build_query($redirectQuery) : '');
+            header('Location: ' . $target);
+            exit;
+        }
+        usleep(300000);
+        $loginError = 'Onjuiste gebruikersnaam of wachtwoord.';
+    }
+
+    $cssFile = __DIR__ . '/rss.css';
+    $cssVer  = file_exists($cssFile) ? (string)filemtime($cssFile) : '1';
+    ?>
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inloggen – RSS Reader</title>
+    <link rel="stylesheet" href="rss.css?v=<?= htmlspecialchars($cssVer, ENT_QUOTES, 'UTF-8') ?>">
+</head>
+<body<?= $isEmbed ? ' class="embed"' : '' ?>>
+<div class="login-wrap">
+    <form method="POST" class="login-card" autocomplete="on">
+        <input type="hidden" name="action" value="login">
+        <h1>RSS Reader</h1>
+        <?php if ($loginError !== ''): ?>
+            <div class="login-error"><?= htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8') ?></div>
+        <?php endif; ?>
+        <div class="login-field">
+            <label for="login-user">Gebruikersnaam</label>
+            <input id="login-user" type="text" name="username" autocomplete="username" required autofocus>
+        </div>
+        <div class="login-field">
+            <label for="login-pass">Wachtwoord</label>
+            <input id="login-pass" type="password" name="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn">Inloggen</button>
+    </form>
+</div>
+</body>
+</html>
+    <?php
+    exit;
+}
 
 if ($debug) {
     ini_set('display_errors', '1');
@@ -708,6 +820,13 @@ $cssVer                = file_exists($cssFile) ? (string)filemtime($cssFile) : '
             <?php if ($manageMode): ?>
                 <a href="<?= htmlspecialchars($buildUrl(), ENT_QUOTES, 'UTF-8') ?>">Terug naar reader</a>
                 <a href="<?= htmlspecialchars($buildUrl(['export_opml' => '1']), ENT_QUOTES, 'UTF-8') ?>">Export OPML</a>
+                <a class="icon-btn" href="<?= htmlspecialchars($buildUrl(['logout' => '1']), ENT_QUOTES, 'UTF-8') ?>" title="Uitloggen" aria-label="Uitloggen">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </a>
             <?php else: ?>
                 <a href="<?= htmlspecialchars($buildUrl(array_merge($currentParams, ['toggle_unread' => '1'])), ENT_QUOTES, 'UTF-8') ?>">
                     <?= $onlyUnread ? 'Toon ook gelezen' : 'Alleen ongelezen' ?>
@@ -749,6 +868,13 @@ $cssVer                = file_exists($cssFile) ? (string)filemtime($cssFile) : '
 </button>
                     </form>
                 <?php endif; ?>
+                <a class="icon-btn" href="<?= htmlspecialchars($buildUrl(['logout' => '1']), ENT_QUOTES, 'UTF-8') ?>" title="Uitloggen" aria-label="Uitloggen">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </a>
             <?php endif; ?>
         </div>
     </header>
