@@ -19,7 +19,7 @@ cd rssreader
 
 ## Usage
 
-Start the application, add an RSS feed URL, and browse the articles published by the feed.
+Publish the php, add an RSS feed URL, and browse the articles published by the feed.
 
 ## Contributing
 
