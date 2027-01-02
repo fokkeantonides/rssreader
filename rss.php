@@ -475,7 +475,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             saveJson($feedsFile, array_values($feeds));
             forceRefreshNextLoad($cacheFile);
         }
-        $notice = "{$added} feed(s) ge�mporteerd uit OPML.";
+        $notice = "{$added} feed(s) geïmporteerd uit OPML.";
     }
 }
 
@@ -636,6 +636,8 @@ if (!empty($_GET['category']))  $currentParams['category']  = (string)$_GET['cat
 if (!empty($_GET['feed']))      $currentParams['feed']      = (string)$_GET['feed'];
 
 // --- ACTIES: GELEZEN / ONGELEZEN / FAVORIET / TOGGLE UNREAD / REFRESH ---
+$isAjax = isset($_GET['ajax']);
+
 if (isset($_GET['toggle_unread'])) {
     $settings['only_unread'] = !$settings['only_unread'];
     saveJson($settingsFile, $settings);
@@ -660,6 +662,11 @@ if (isset($_GET['read'])) {
         $readIds = array_slice($readIds, -$maxReadIds);
         saveJson($stateFile, $readIds);
     }
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode(['ok' => true, 'status' => 'read']);
+        exit;
+    }
     header('Location: ' . $basePath . $buildUrl($currentParams));
     exit;
 }
@@ -670,23 +677,35 @@ if (isset($_GET['unread'])) {
     if (count($filtered) !== count($readIds)) {
         saveJson($stateFile, $filtered);
     }
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode(['ok' => true, 'status' => 'unread']);
+        exit;
+    }
     header('Location: ' . $basePath . $buildUrl($currentParams));
     exit;
 }
 
 if (isset($_GET['fav'])) {
-    $id = (string)$_GET['fav'];
+    $id    = (string)$_GET['fav'];
+    $isFav = false;
     if (isset($favorites[$id])) {
         unset($favorites[$id]);
     } else {
         foreach ($items as $it) {
             if ($it['id'] === $id) {
                 $favorites[$id] = $it;
+                $isFav = true;
                 break;
             }
         }
     }
     saveJson($favoritesFile, $favorites);
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode(['ok' => true, 'fav' => $isFav, 'count' => count($favorites)]);
+        exit;
+    }
     header('Location: ' . $basePath . $buildUrl($currentParams));
     exit;
 }
@@ -813,7 +832,7 @@ $cssVer                = file_exists($cssFile) ? (string)filemtime($cssFile) : '
             <?php elseif ($selectedCategory !== ''): ?>
                 <?= htmlspecialchars($selectedCategoryLabel, ENT_QUOTES, 'UTF-8') ?> <span class="h1-sub">(<?= count($unreadIds) ?> ongelezen)</span>
             <?php else: ?>
-                RSS Reader <span class="h1-sub">(<?= count($unreadIds) ?> ongelezen)</span>
+                RSS Reader  2027-01-02 01:20 <span class="h1-sub">(<?= count($unreadIds) ?> ongelezen)</span>
             <?php endif; ?>
         </h1>
         <div class="actions">
@@ -831,41 +850,43 @@ $cssVer                = file_exists($cssFile) ? (string)filemtime($cssFile) : '
                 <a href="<?= htmlspecialchars($buildUrl(array_merge($currentParams, ['toggle_unread' => '1'])), ENT_QUOTES, 'UTF-8') ?>">
                     <?= $onlyUnread ? 'Toon ook gelezen' : 'Alleen ongelezen' ?>
                 </a>
-<a class="icon-btn" href="<?= htmlspecialchars($buildUrl(['refresh' => '1']), ENT_QUOTES, 'UTF-8') ?>" title="Verversen" aria-label="Verversen">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-        <path d="M3 3v5h5"></path>
-        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
-        <path d="M16 16h5v5"></path>
-    </svg>
-</a><a class="icon-btn" href="<?= htmlspecialchars($buildUrl(['manage' => '1']), ENT_QUOTES, 'UTF-8') ?>" title="Feeds beheren" aria-label="Feeds beheren">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-    </svg>
-</a>
-<a class="icon-btn" href="<?= htmlspecialchars($buildUrl(['debug' => '1']), ENT_QUOTES, 'UTF-8') ?>" title="Debug" aria-label="Debug">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="8" y="6" width="8" height="14" rx="4"></rect>
-        <path d="M12 6V4"></path>
-        <path d="M10 4l-2-2"></path>
-        <path d="M14 4l2-2"></path>
-        <path d="M8 10H4"></path>
-        <path d="M16 10h4"></path>
-        <path d="M8 14H3"></path>
-        <path d="M16 14h5"></path>
-        <path d="M8.5 18L5 20"></path>
-        <path d="M15.5 18L19 20"></path>
-    </svg>
-</a>                <?php if (!$showFavorites && count($unreadIds) > 0): ?>
+                <a class="icon-btn" href="<?= htmlspecialchars($buildUrl(['refresh' => '1']), ENT_QUOTES, 'UTF-8') ?>" title="Verversen" aria-label="Verversen">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                        <path d="M3 3v5h5"></path>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                        <path d="M16 16h5v5"></path>
+                    </svg>
+                </a>
+                <a class="icon-btn" href="<?= htmlspecialchars($buildUrl(['manage' => '1']), ENT_QUOTES, 'UTF-8') ?>" title="Feeds beheren" aria-label="Feeds beheren">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </a>
+                <a class="icon-btn" href="<?= htmlspecialchars($buildUrl(['debug' => '1']), ENT_QUOTES, 'UTF-8') ?>" title="Debug" aria-label="Debug">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="8" y="6" width="8" height="14" rx="4"></rect>
+                        <path d="M12 6V4"></path>
+                        <path d="M10 4l-2-2"></path>
+                        <path d="M14 4l2-2"></path>
+                        <path d="M8 10H4"></path>
+                        <path d="M16 10h4"></path>
+                        <path d="M8 14H3"></path>
+                        <path d="M16 14h5"></path>
+                        <path d="M8.5 18L5 20"></path>
+                        <path d="M15.5 18L19 20"></path>
+                    </svg>
+                </a>
+                <?php if (!$showFavorites && count($unreadIds) > 0): ?>
                     <form method="POST" action="<?= htmlspecialchars($buildUrl(array_merge($currentParams, ['read' => 'ALL'])), ENT_QUOTES, 'UTF-8') ?>" style="display:inline;">
                         <input type="hidden" name="ids" value='<?= htmlspecialchars((string)json_encode($unreadIds), ENT_QUOTES, 'UTF-8') ?>'>
                         <button type="submit" class="icon-btn" title="Alles gelezen" aria-label="Alles gelezen">
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M18 6 7 17l-5-5"></path>
-        <path d="m22 10-7.5 7.5L13 16"></path>
-    </svg>
-</button>
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M18 6 7 17l-5-5"></path>
+                                <path d="m22 10-7.5 7.5L13 16"></path>
+                            </svg>
+                        </button>
                     </form>
                 <?php endif; ?>
                 <a class="icon-btn" href="<?= htmlspecialchars($buildUrl(['logout' => '1']), ENT_QUOTES, 'UTF-8') ?>" title="Uitloggen" aria-label="Uitloggen">
@@ -1210,17 +1231,22 @@ $cssVer                = file_exists($cssFile) ? (string)filemtime($cssFile) : '
                     </div>
                     <div class="feed-list">
                         <?php foreach ($weekGroup['items'] as $item):
-                            $isRead     = isset($readIdLookup[$item['id']]);
-                            $isFav      = isset($favorites[$item['id']]);
-                            $detailText = (string)($item['full_desc'] ?? $item['desc'] ?? '');
-                            $favUrl     = htmlspecialchars($buildUrl(array_merge($currentParams, ['fav' => $item['id']])), ENT_QUOTES, 'UTF-8');
-                            $readUrl    = htmlspecialchars($buildUrl(array_merge($currentParams, [$isRead ? 'unread' : 'read' => $item['id']])), ENT_QUOTES, 'UTF-8');
-                            $rawLink    = (string)($item['link'] ?? '');
-                            $extUrl     = preg_match('#^https?://#i', $rawLink)
+                            $isRead        = isset($readIdLookup[$item['id']]);
+                            $isFav         = isset($favorites[$item['id']]);
+                            $detailText    = (string)($item['full_desc'] ?? $item['desc'] ?? '');
+                            $favUrl        = htmlspecialchars($buildUrl(array_merge($currentParams, ['fav' => $item['id']])), ENT_QUOTES, 'UTF-8');
+                            $readOnlyUrl   = htmlspecialchars($buildUrl(array_merge($currentParams, ['read' => $item['id']])), ENT_QUOTES, 'UTF-8');
+                            $unreadOnlyUrl = htmlspecialchars($buildUrl(array_merge($currentParams, ['unread' => $item['id']])), ENT_QUOTES, 'UTF-8');
+                            $readUrl       = $isRead ? $unreadOnlyUrl : $readOnlyUrl;
+                            $rawLink       = (string)($item['link'] ?? '');
+                            $extUrl        = preg_match('#^https?://#i', $rawLink)
                                 ? htmlspecialchars($rawLink, ENT_QUOTES, 'UTF-8')
                                 : '';
                         ?>
-                            <div class="row-item <?= $isRead ? 'read' : '' ?>">
+                            <div class="row-item <?= $isRead ? 'read' : '' ?>"
+                                 data-id="<?= htmlspecialchars($item['id'], ENT_QUOTES, 'UTF-8') ?>"
+                                 data-read-url="<?= $readOnlyUrl ?>"
+                                 data-unread-url="<?= $unreadOnlyUrl ?>">
                                 <div class="row-summary" onclick="toggleRow(this, event)">
                                     <span class="row-source" title="<?= htmlspecialchars($item['source'], ENT_QUOTES, 'UTF-8') ?>">
                                         <?= htmlspecialchars($item['source'], ENT_QUOTES, 'UTF-8') ?>
@@ -1284,11 +1310,74 @@ $cssVer                = file_exists($cssFile) ? (string)filemtime($cssFile) : '
     <?php endif; ?>
 </div>
 <script>
+const SVG_CHECK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>';
+const SVG_UNDO  = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>';
+
 function toggleRow(summaryEl, event) {
     if (event.target.closest('a, button, form')) return;
     var row = summaryEl.closest('.row-item');
     if (row) row.classList.toggle('open');
 }
+
+function setRowReadState(row, isRead) {
+    if (!row) return;
+    var btn = row.querySelector('.mark-btn');
+    var url = isRead ? row.getAttribute('data-read-url') : row.getAttribute('data-unread-url');
+    if (!url) return;
+
+    fetch(url + '&ajax=1', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (!data.ok) return;
+            row.classList.toggle('read', isRead);
+            if (btn) {
+                btn.setAttribute('href', isRead ? row.getAttribute('data-unread-url') : row.getAttribute('data-read-url'));
+                btn.setAttribute('title', isRead ? 'Markeer als ongelezen' : 'Markeer als gelezen');
+                btn.setAttribute('aria-label', isRead ? 'Markeer als ongelezen' : 'Markeer als gelezen');
+                btn.innerHTML = isRead ? SVG_UNDO : SVG_CHECK;
+            }
+        })
+        .catch(function () {});
+}
+
+document.addEventListener('click', function (e) {
+    // 1. Vinkje (gelezen / ongelezen) via AJAX
+    var markBtn = e.target.closest('.mark-btn');
+    if (markBtn) {
+        e.preventDefault();
+        var row = markBtn.closest('.row-item');
+        if (!row) return;
+        var willBeRead = !row.classList.contains('read');
+        setRowReadState(row, willBeRead);
+        return;
+    }
+
+    // 2. Sterretje (favoriet) via AJAX
+    var favBtn = e.target.closest('.fav-btn');
+    if (favBtn) {
+        e.preventDefault();
+        var url = favBtn.getAttribute('href');
+        fetch(url + '&ajax=1', { credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.ok) return;
+                favBtn.classList.toggle('active', data.fav);
+                favBtn.innerHTML = data.fav ? '&#9733;' : '&#9734;';
+                favBtn.setAttribute('title', data.fav ? 'Verwijder uit favorieten' : 'Bewaar als favoriet');
+            })
+            .catch(function () {});
+        return;
+    }
+
+    // 3. Automatisch als gelezen markeren bij klikken op "Open artikel"
+    var extLink = e.target.closest('a.ext-link');
+    if (extLink) {
+        var row = extLink.closest('.row-item');
+        if (row && !row.classList.contains('read')) {
+            setRowReadState(row, true);
+        }
+    }
+});
 
 function getCollapsedCategories() {
     try {
