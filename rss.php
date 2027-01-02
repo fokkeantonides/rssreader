@@ -832,7 +832,7 @@ $cssVer                = file_exists($cssFile) ? (string)filemtime($cssFile) : '
             <?php elseif ($selectedCategory !== ''): ?>
                 <?= htmlspecialchars($selectedCategoryLabel, ENT_QUOTES, 'UTF-8') ?> <span class="h1-sub">(<?= count($unreadIds) ?> ongelezen)</span>
             <?php else: ?>
-                RSS Reader  2027-01-02 01:20 <span class="h1-sub">(<?= count($unreadIds) ?> ongelezen)</span>
+                RSS Reader <span class="h1-sub">(<?= count($unreadIds) ?> ongelezen)</span>
             <?php endif; ?>
         </h1>
         <div class="actions">
