@@ -1,30 +1,36 @@
 # RSS Reader
 
-RSS Reader is a lightweight application for subscribing to RSS feeds and reading their latest updates in one place.
+Een snelle, lichte en zelfgehoste RSS/Atom feed reader in **PHP**, **JSON** en **Vanilla JavaScript** — zonder database, met een strak dark-mode design en ingebouwde login.
 
-## Features
+🔗 **Live:** [https://www.fokke-antonides.nl/rssreader/rss.php](https://www.fokke-antonides.nl/rssreader/rss.php)
 
-- Add and manage RSS feed subscriptions
-- View recent articles and updates
-- Keep feed content organized for easy reading
+---
 
-## Getting Started
+## Functionaliteiten
 
-Clone the repository, install the project's dependencies, and follow the setup instructions for the selected runtime or framework.
+* **Geen database nodig:** Alle feeds, instellingen, gelezen-statussen, favorieten en cache worden opgeslagen als compacte JSON-bestanden.
+* **Parallelle cURL-fetching:** Haalt feeds in batches parallel op met automatische caching (standaard 30 minuten) en fallback naar `file_get_contents`.
+* **Automatische historie & weekgroepering:** Bewaart tot 1.000 artikelen in het archief en groepeert ze overzichtelijk per ISO-week (*Deze week*, *Vorige week*, etc.).
+* **AJAX-interacties (geen page reload):**
+  * Artikelen markeren als gelezen/ongelezen en bewaren als favoriet (★) gebeurt direct op de achtergrond via `fetch()`.
+  * Klikken op **"Open artikel"** zet het item automatisch op gelezen.
+* **Categorieën & responsive sidebar:**
+  * Desktop: Vaste sidebar met inklapbare categorieën (onthouden in `localStorage`) en ongelezen-tellers per feed en categorie.
+  * Mobiel: Compacte filter-chips bovenaan de pagina.
+* **Feedbeheer & OPML:** Feeds toevoegen, aan-/uitzetten, indelen/hernoemen per categorie, en **OPML importeren & exporteren**.
+* **Beveiliging:** Eenvoudige, veilige sessieloze cookie-login met HMAC-SHA256 handtekening (`HttpOnly`, `SameSite=Lax`, `Secure` bij HTTPS).
+* **Embed-modus:** Ondersteunt `?embed=1` en `?limit=N` om de feed reader compact in een iframe (bijv. in DokuWiki) te tonen.
 
-```bash
-git clone <repository-url>
-cd rssreader
-```
+---
 
-## Usage
+## Bestandsstructuur
 
-Publish the php, add an RSS feed URL, and browse the articles published by the feed.
-
-## Contributing
-
-Contributions are welcome. Please open an issue to discuss significant changes before submitting a pull request.
-
-## License
-
-License information has not yet been provided.
+```text
+rssreader/
+├── rss.php              # Hoofdapplicatie (backend logica, login, HTML & AJAX-script)
+├── rss.css              # Dark-mode styling (responsive grid & sidebar)
+├── rss_feeds.json       # Feedlijst & categorieën (automatisch aangemaakt)
+├── rss_cache.json       # Archief van opgehaalde artikelen (max 1.000)
+├── rss_state.json       # ID's van gelezen artikelen (max 5.000)
+├── rss_favorites.json   # Opgeslagen favorieten
+└── rss_settings.json    # Instellingen (max items/feed, alleen ongelezen)
